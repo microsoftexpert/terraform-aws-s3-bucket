@@ -40,15 +40,15 @@ Whether it's a star, a professional connection, or a coffee, every gesture helps
 
 ```mermaid
 flowchart LR
- iam["tf-mod-aws-iam-role"]
- kms["tf-mod-aws-kms"]
- s3["tf-mod-aws-s3-bucket"]
- logs3["tf-mod-aws-s3-bucket<br/>(log archive)"]
- drs3["tf-mod-aws-s3-bucket<br/>(DR replica target)"]
- cf["tf-mod-aws-cloudfront"]
- ct["tf-mod-aws-cloudtrail"]
- cfg["tf-mod-aws-config"]
- eb["tf-mod-aws-eventbridge"]
+ iam["terraform-aws-iam-role"]
+ kms["terraform-aws-kms"]
+ s3["terraform-aws-s3-bucket"]
+ logs3["terraform-aws-s3-bucket<br/>(log archive)"]
+ drs3["terraform-aws-s3-bucket<br/>(DR replica target)"]
+ cf["terraform-aws-cloudfront"]
+ ct["terraform-aws-cloudtrail"]
+ cfg["terraform-aws-config"]
+ eb["terraform-aws-eventbridge"]
 
  kms -->|kms_key_arn| s3
  iam -->|replication.role_arn| s3
@@ -62,7 +62,7 @@ flowchart LR
  style s3 fill:#FF9900,color:#fff
 ```
 
-S3 is a **widely-consumed storage foundation**: it takes a CMK ARN from `tf-mod-aws-kms` and (for replication) an IAM role ARN from `tf-mod-aws-iam-role`, and it feeds CloudFront origins, CloudTrail/Config delivery, EventBridge, and DR replica buckets downstream.
+S3 is a **widely-consumed storage foundation**: it takes a CMK ARN from `terraform-aws-kms` and (for replication) an IAM role ARN from `terraform-aws-iam-role`, and it feeds CloudFront origins, CloudTrail/Config delivery, EventBridge, and DR replica buckets downstream.
 
 ---
 
@@ -70,7 +70,7 @@ S3 is a **widely-consumed storage foundation**: it takes a CMK ARN from `tf-mod-
 
 ```mermaid
 flowchart TD
- subgraph module["tf-mod-aws-s3-bucket"]
+ subgraph module["terraform-aws-s3-bucket"]
  bkt["aws_s3_bucket.this<br/>(keystone)"]
  own["aws_s3_bucket_ownership_controls.this<br/>(BucketOwnerEnforced)"]
  pab["aws_s3_bucket_public_access_block.this<br/>(all 4 flags on)"]
@@ -101,8 +101,8 @@ flowchart TD
  ver --> rep
  bkt --> it
 
- kms["tf-mod-aws-kms (kms_key_arn)"] -.-> sse
- iamrole["tf-mod-aws-iam-role (role_arn)"] -.-> rep
+ kms["terraform-aws-kms (kms_key_arn)"] -.-> sse
+ iamrole["terraform-aws-iam-role (role_arn)"] -.-> rep
 
  style bkt fill:#FF9900,color:#fff
 ```
@@ -164,7 +164,7 @@ The Terraform identity needs the following actions. Scope to the bucket ARN (`ar
 
 > ℹ️ **`iam:PassRole` is required only for replication** — it passes the S3 replication role (`replication.role_arn`) to the service. No service-linked role is auto-created by S3.
 >
-> ⚠️ For SSE-KMS, the **CMK's key policy** (not this module) must allow the bucket's *writers* `kms:GenerateDataKey` and *readers* `kms:Decrypt` — those grants live on the key, configured by `tf-mod-aws-kms`.
+> ⚠️ For SSE-KMS, the **CMK's key policy** (not this module) must allow the bucket's *writers* `kms:GenerateDataKey` and *readers* `kms:Decrypt` — those grants live on the key, configured by `terraform-aws-kms`.
 
 ---
 
@@ -172,9 +172,9 @@ The Terraform identity needs the following actions. Scope to the bucket ARN (`ar
 
 - **Service:** S3 is enabled in every account and Region by default — no opt-in required. **No service-linked role** is needed for S3 itself.
 - **Global namespace:** bucket **names are globally unique across all AWS accounts**. A `BucketAlreadyExists` / `BucketAlreadyOwnedByYou` error means the name is taken. Prefer `bucket_prefix` for generated/ephemeral buckets so plans never collide on a hard-coded global name.
-- **CMK (optional, for SSE-KMS):** a KMS key must already exist — wire `kms_key_arn` from `tf-mod-aws-kms`. Its key policy must allow the bucket's principals to use the key.
-- **Logging (optional):** a target log-archive bucket that grants the S3 **log-delivery** principal write access. Wire `logging.target_bucket` from another `tf-mod-aws-s3-bucket`.
-- **Replication (optional):** an IAM role assumable by `s3.amazonaws.com` with replication permissions (wire `replication.role_arn` from `tf-mod-aws-iam-role`), versioning `Enabled` on **both** source and every destination bucket, and the destination bucket pre-existing.
+- **CMK (optional, for SSE-KMS):** a KMS key must already exist — wire `kms_key_arn` from `terraform-aws-kms`. Its key policy must allow the bucket's principals to use the key.
+- **Logging (optional):** a target log-archive bucket that grants the S3 **log-delivery** principal write access. Wire `logging.target_bucket` from another `terraform-aws-s3-bucket`.
+- **Replication (optional):** an IAM role assumable by `s3.amazonaws.com` with replication permissions (wire `replication.role_arn` from `terraform-aws-iam-role`), versioning `Enabled` on **both** source and every destination bucket, and the destination bucket pre-existing.
 - **Notification targets (optional):** the SNS topic / SQS queue / Lambda function resource policy must allow `s3.amazonaws.com` to publish/invoke.
 - **Region:** the bucket inherits the caller's provider Region — there is **no `region` variable**. (No us-east-1 global constraint applies to S3 buckets themselves.)
 - **Quotas:** a soft limit of **100 buckets** per account by default, raisable to **1,000** (general-purpose buckets) via Service Quotas.
@@ -184,7 +184,7 @@ The Terraform identity needs the following actions. Scope to the bucket ARN (`ar
 ## 📁 Module Structure
 
 ```text
-tf-mod-aws-s3-bucket/
+terraform-aws-s3-bucket/
 ├── providers.tf # required_providers (aws >= 6.0, < 7.0); no provider block
 ├── variables.tf # bucket identity, encryption, public access, policy, lifecycle, logging,
 │ # cors, website, notification, replication, intelligent_tiering, tags
@@ -202,7 +202,7 @@ Smallest working call — an encrypted, versioned, fully private, TLS-only bucke
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-app-data"
 
@@ -227,10 +227,10 @@ module "bucket" {
 
 | Input | Type | Source module |
 |---|---|---|
-| `kms_key_arn` | `string` (KMS key ARN) | `tf-mod-aws-kms` |
-| `logging.target_bucket` | `string` (bucket id) | `tf-mod-aws-s3-bucket` (log archive) |
-| `replication.role_arn` | `string` (IAM role ARN) | `tf-mod-aws-iam-role` |
-| `replication.rules[*].destination.bucket_arn` | `string` (bucket ARN) | `tf-mod-aws-s3-bucket` (DR Region) |
+| `kms_key_arn` | `string` (KMS key ARN) | `terraform-aws-kms` |
+| `logging.target_bucket` | `string` (bucket id) | `terraform-aws-s3-bucket` (log archive) |
+| `replication.role_arn` | `string` (IAM role ARN) | `terraform-aws-iam-role` |
+| `replication.rules[*].destination.bucket_arn` | `string` (bucket ARN) | `terraform-aws-s3-bucket` (DR Region) |
 | `notification.{lambda_functions,queues,topics}[*].*_arn` | `string` (Lambda/SQS/SNS ARN) | app-integration modules |
 
 ### Emits
@@ -259,7 +259,7 @@ module "bucket" {
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-app-data"
 }
@@ -271,7 +271,7 @@ module "bucket" {
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   # The provider appends a unique suffix; bucket and bucket_prefix are mutually exclusive.
   bucket_prefix = "casey-ephemeral-"
@@ -295,7 +295,7 @@ provider "aws" {
 }
 
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-app-data"
 
@@ -311,11 +311,11 @@ module "bucket" {
 </details>
 
 <details>
-<summary><strong>4 · Customer-managed KMS (SSE-KMS) wired from tf-mod-aws-kms</strong></summary>
+<summary><strong>4 · Customer-managed KMS (SSE-KMS) wired from terraform-aws-kms</strong></summary>
 
 ```hcl
 module "bucket_kms" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-kms?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-kms?ref=v1.0.0"
   name   = "bucket-sse"
 
   providers = {
@@ -325,7 +325,7 @@ module "bucket_kms" {
 }
 
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-secure-data"
 
@@ -340,7 +340,7 @@ module "bucket" {
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket        = "casey-classified"
   kms_key_arn   = module.bucket_kms.arn
@@ -354,13 +354,13 @@ module "bucket" {
 
 ```hcl
 module "log_archive" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
   bucket = "casey-log-archive"
   # The log-archive bucket grants the S3 log-delivery principal write access.
 }
 
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-app-data"
 
@@ -380,7 +380,7 @@ module "bucket" {
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-archive"
 
@@ -412,7 +412,7 @@ module "bucket" {
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-uploads"
 
@@ -434,7 +434,7 @@ module "bucket" {
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-ingest"
 
@@ -465,7 +465,7 @@ module "bucket" {
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-cold-data"
 
@@ -487,13 +487,13 @@ module "bucket" {
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket            = "casey-primary"
   versioning_status = "Enabled" # required for replication (the default)
 
   replication = {
-    role_arn = module.replication_role.arn # from tf-mod-aws-iam-role; needs iam:PassRole
+    role_arn = module.replication_role.arn # from terraform-aws-iam-role; needs iam:PassRole
     rules = {
       to-dr = {
         priority                  = 1
@@ -518,7 +518,7 @@ module "bucket" {
 
 ```hcl
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket              = "casey-immutable-records"
   object_lock_enabled = true # FORCE-NEW; forces versioning on permanently
@@ -535,7 +535,7 @@ module "bucket" {
 # ⚠️ Public website hosting requires relaxing Block Public Access — a documented
 # exception. Prefer a private bucket + CloudFront + OAC instead of this pattern.
 module "site" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket = "casey-public-site"
 
@@ -576,7 +576,7 @@ module "site" {
 ```hcl
 # ⚠️ Weakens the baseline. Document the exception and get sign-off.
 module "scratch" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket_prefix     = "casey-scratch-"
   force_destroy     = true        # OPT-OUT: destroy deletes a non-empty bucket
@@ -592,13 +592,13 @@ module "scratch" {
 ```hcl
 # 1) Replication role (for CRR) and a CMK for SSE-KMS
 module "replication_role" {
-  source             = "git::https://github.com/microsoftexpert/tf-mod-aws-iam-role?ref=v1.0.0"
+  source             = "git::https://github.com/microsoftexpert/terraform-aws-iam-role?ref=v1.0.0"
   name               = "s3-replication"
   assume_role_policy = data.aws_iam_policy_document.s3_replication_trust.json
 }
 
 module "bucket_kms" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-kms?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-kms?ref=v1.0.0"
   name   = "app-data-sse"
 
   providers = {
@@ -609,7 +609,7 @@ module "bucket_kms" {
 
 # 2) The secure bucket — SSE-KMS, logging, lifecycle
 module "bucket" {
-  source = "git::https://github.com/microsoftexpert/tf-mod-aws-s3-bucket?ref=v1.0.0"
+  source = "git::https://github.com/microsoftexpert/terraform-aws-s3-bucket?ref=v1.0.0"
 
   bucket      = "casey-app-data"
   kms_key_arn = module.bucket_kms.arn # ARN is the cross-resource reference
@@ -623,7 +623,7 @@ module "bucket" {
 
 # 3) CloudFront uses the bucket's regional domain as an origin
 module "cdn" {
-  source        = "git::https://github.com/microsoftexpert/tf-mod-aws-cloudfront?ref=v1.0.0"
+  source        = "git::https://github.com/microsoftexpert/terraform-aws-cloudfront?ref=v1.0.0"
   origin_domain = module.bucket.bucket_regional_domain_name
 }
 ```
@@ -675,7 +675,7 @@ module "cdn" {
 - **Eventual consistency / split-resource ordering.** The config sub-resources depend on `aws_s3_bucket.this`. The module orders **ownership controls → ACL** (an ACL is rejected until ownership settles) and **public-access-block → bucket policy** (a policy S3 deems "public" is rejected while `block_public_policy` is on). Lifecycle and replication depend on versioning. A just-created bucket may not be immediately visible to a follow-up API call — re-apply resolves transient `NoSuchBucket`.
 - **Destroy ordering.** `force_destroy` defaults to `false`, so a destroy **fails loudly** if the bucket is non-empty rather than silently deleting data. Empty the bucket (including all versions and delete markers) or set `force_destroy = true` for scratch buckets. Terraform tears the split sub-resources down ahead of the bucket.
 - **Filter shape (lifecycle & replication).** A single filter predicate is set directly; **two or more predicates (or more than one tag) are auto-wrapped in an `and` block** — the module computes this from the predicate count so you never hand-author the provider's `and` shape.
-- **us-east-1.** No global-resource constraint applies to S3 buckets themselves. (A CloudFront distribution *consuming* this bucket as an origin has its own us-east-1 ACM/WAF requirements — see `tf-mod-aws-cloudfront`.)
+- **us-east-1.** No global-resource constraint applies to S3 buckets themselves. (A CloudFront distribution *consuming* this bucket as an origin has its own us-east-1 ACM/WAF requirements — see `terraform-aws-cloudfront`.)
 
 ---
 
@@ -758,7 +758,7 @@ tags_all = {
 - **`AccessDenied` applying a bucket policy.** `block_public_policy` rejects any statement S3 deems "public" — a `Principal: "*"` Allow will be blocked while the flag is on. For genuine public access, relax `public_access_block` (a documented exception); otherwise scope the statement to specific principals.
 - **ACL ignored / `AccessControlListNotSupported`.** ACLs are disabled under `BucketOwnerEnforced` — the `acl` resource is not even rendered. Set `object_ownership = "BucketOwnerPreferred"` (or `ObjectWriter`) for `acl` to take effect.
 - **Replication validation error.** `replication requires versioning_status = "Enabled"` (variable validation) — and **every destination** bucket must also have versioning enabled. `iam:PassRole` denials mean the Terraform identity cannot pass `replication.role_arn`.
-- **SSE-KMS `AccessDenied` on object writes.** The **CMK key policy** (not this module) must grant the bucket's writers `kms:GenerateDataKey` and readers `kms:Decrypt` — configure those on the key in `tf-mod-aws-kms`.
+- **SSE-KMS `AccessDenied` on object writes.** The **CMK key policy** (not this module) must grant the bucket's writers `kms:GenerateDataKey` and readers `kms:Decrypt` — configure those on the key in `terraform-aws-kms`.
 - **Destroy fails — `BucketNotEmpty`.** `force_destroy` defaults to `false`. Empty the bucket (all object versions and delete markers) or set `force_destroy = true` for scratch buckets only.
 - **IAM permission denials.** An `s3:Put*` denial means the Terraform identity lacks the action — see [Required IAM Permissions](#-required-iam-permissions).
 
@@ -769,7 +769,7 @@ tags_all = {
 - Terraform Registry — `aws_s3_bucket`, `aws_s3_bucket_versioning`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_policy`, `aws_s3_bucket_ownership_controls`, `aws_s3_bucket_lifecycle_configuration`, `aws_s3_bucket_logging`, `aws_s3_bucket_cors_configuration`, `aws_s3_bucket_notification`, `aws_s3_bucket_replication_configuration`, `aws_s3_bucket_website_configuration`, `aws_s3_bucket_acl`, `aws_s3_bucket_intelligent_tiering_configuration`
 - AWS S3 User Guide — Block Public Access, default encryption (SSE-S3 / SSE-KMS / DSSE), versioning, bucket policies and `aws:SecureTransport`, Object Ownership, replication (CRR/SRR) and RTC, lifecycle management, Object Lock
 - AWS Service Quotas — Amazon S3 bucket and request quotas
-- module suite — `tf-mod-aws-kms`, `tf-mod-aws-iam-role`, `tf-mod-aws-cloudfront`, `tf-mod-aws-cloudtrail`, `tf-mod-aws-config`
+- module suite — `terraform-aws-kms`, `terraform-aws-iam-role`, `terraform-aws-cloudfront`, `terraform-aws-cloudtrail`, `terraform-aws-config`
 
 ---
 

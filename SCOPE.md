@@ -1,4 +1,4 @@
-# tf-mod-aws-s3-bucket — SCOPE
+# terraform-aws-s3-bucket — SCOPE
 
 Composite module for a secure-by-default Amazon S3 bucket. It owns the bucket and
 the full set of v4 split configuration sub-resources so that a single module call
@@ -31,8 +31,8 @@ The module manages **all** of the following (allow-list):
 
 Referenced by `arn`/`id`, never created here:
 
-- KMS CMK for SSE-KMS — `kms_key_arn` (from `tf-mod-aws-kms`)
-- Log-delivery target bucket — `logging.target_bucket` (another `tf-mod-aws-s3-bucket`)
+- KMS CMK for SSE-KMS — `kms_key_arn` (from `terraform-aws-kms`)
+- Log-delivery target bucket — `logging.target_bucket` (another `terraform-aws-s3-bucket`)
 - Replication destination bucket + IAM replication role — `arn` inputs
 - Notification targets (SNS topic / SQS queue / Lambda function) — by `arn`
 - IAM principals named in the bucket policy — by `arn`
@@ -41,10 +41,10 @@ Referenced by `arn`/`id`, never created here:
 
 | Input | Type | Source module |
 |---|---|---|
-| `kms_key_arn` | `string` (KMS key ARN) | `tf-mod-aws-kms` |
-| `logging.target_bucket` | `string` (bucket id) | `tf-mod-aws-s3-bucket` (log archive) |
-| `replication.role_arn` | `string` (IAM role ARN) | `tf-mod-aws-iam-role` |
-| `replication.rules[*].destination.bucket_arn` | `string` (bucket ARN) | `tf-mod-aws-s3-bucket` (DR region) |
+| `kms_key_arn` | `string` (KMS key ARN) | `terraform-aws-kms` |
+| `logging.target_bucket` | `string` (bucket id) | `terraform-aws-s3-bucket` (log archive) |
+| `replication.role_arn` | `string` (IAM role ARN) | `terraform-aws-iam-role` |
+| `replication.rules[*].destination.bucket_arn` | `string` (bucket ARN) | `terraform-aws-s3-bucket` (DR region) |
 | `notification.*.arn` | `string` (SNS/SQS/Lambda ARN) | app integration modules |
 
 ## Required IAM permissions
@@ -72,7 +72,7 @@ the bucket's writers need `kms:GenerateDataKey`/`kms:Decrypt` (granted on the ke
 ## AWS Prerequisites
 
 - **No service-linked role** required for S3 itself.
-- **CMK (optional):** for SSE-KMS, a KMS key must exist (wire `kms_key_arn` from `tf-mod-aws-kms`). Its key policy must allow the bucket's principals to use the key.
+- **CMK (optional):** for SSE-KMS, a KMS key must exist (wire `kms_key_arn` from `terraform-aws-kms`). Its key policy must allow the bucket's principals to use the key.
 - **Replication (optional):** an IAM role assumable by `s3.amazonaws.com` with replication permissions, and a destination bucket with versioning enabled.
 - **Logging (optional):** a target log-archive bucket that grants S3 log delivery.
 - **Global namespace:** bucket names are globally unique across all AWS accounts.
